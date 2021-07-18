@@ -14,7 +14,7 @@ module JVC
 
           homie.node("projector", "Projector", projector.model) do |p|
             pj = p
-            pj.property("power-boolean", "Power (on/off)", :boolean, projector.power != :off) do |value|
+            pj.property("power-boolean", "Power (on/off)", :boolean, [:on, :warming].include?(projector.power)) do |value|
               synchronize { projector.power = value }
             end
             pj.property("power", "Power state", :enum, projector.power, format: POWER.keys)
@@ -227,7 +227,7 @@ module JVC
               pj["resolution"].value = projector.resolution
             end
             if property == :power
-              pj["power-boolean"].value = new_value != :off
+              pj["power-boolean"].value = [:on, :warming].include?(new_value)
             end
             if property == :input
               pj["input-integer"].value = INPUT[new_value]
