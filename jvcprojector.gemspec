@@ -13,11 +13,11 @@ Gem::Specification.new do |s|
   s.executables = ['jvc_mqtt_bridge']
   s.files = Dir["{bin,lib}/**/*"]
 
+  s.required_ruby_version = ">= 3.3"
+
   s.add_dependency 'ccutrer-serialport', "~> 1.1"
   s.add_dependency 'homie-mqtt', "~> 1.2"
+  s.add_dependency 'logger', "~> 1.7"
   s.add_dependency 'net-telnet-rfc2217', "~> 0.0.3"
   s.add_dependency 'thor', '~> 1.1'
-
-  s.add_development_dependency 'byebug', "~> 9.0"
-  s.add_development_dependency 'rake', "~> 13.0"
 end

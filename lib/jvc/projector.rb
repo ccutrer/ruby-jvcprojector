@@ -1,4 +1,5 @@
 require 'socket'
+require 'uri'
 
 require 'jvc/projector/constants'
 
@@ -20,7 +21,7 @@ module JVC
     def initialize(port)
       @rc_code = RC_CODE_A
       @port = port
-      reconnect
+      connect
       request("MD")
     end
 
@@ -79,6 +80,7 @@ module JVC
     end
 
     def update
+      connect
       request("PW")
       unless power == :on
         assign(:source, :no_signal)
@@ -116,9 +118,17 @@ module JVC
         clear_image_format_ivs
       end
       request("IF", %w{LT MC MF})
+    rescue Errno::EIO => e
+      puts "failed updating: #{e}; reconnecting"
+      reconnect
+      retry
     end
 
     private
+
+    def connect
+      reconnect unless @io
+    end
 
     def reconnect
       close
@@ -198,14 +208,14 @@ module JVC
 
     def message(type, command, args = nil, timeout: nil)
       message = "#{type}\x89\x01#{command}#{args}\n"
-      puts "writing #{message.inspect}"
+      #puts "writing #{message.inspect}"
       @io.write(message)
       wait_for_response(timeout)
     end
 
     def wait_for_response(timeout)
       read(timeout)
-      while @io.ready? || @pending_response
+      while @io.wait_readable(0) || @pending_response
         timeout ||= 1
         read(timeout)
       end
@@ -386,17 +396,16 @@ module JVC
       case line[0]
       when "\x06"
         raise "line too long" unless line.length == 6
-        puts "ack: #{cmd.inspect}"
+        #puts "ack: #{cmd.inspect}"
         if cmd == "PM" && @pending_response != true && @pending_response =~ /^U(\X)$/
           @picture_mode_names[$1.to_i(16) - 1] = readbytes(10).strip
           @pending_response = nil
-        end
-        if cmd == "IN" && @pending_response != true && @pending_response =~ /^M(\X)$/
+        elsif cmd == "IN" && @pending_response != true && @pending_response =~ /^M(\X)$/
           @installation_mode_names[$1.to_i(16) - 1] = readbytes(10).strip
           @pending_response = nil
         end
       when "@"
-        puts "response to #{cmd}: #{args.inspect}"
+        #puts "response to #{cmd}: #{args.inspect}"
         pending_response_str = @pending_response.is_a?(String) ? @pending_response : nil
         # generic processing
         if @pending_response && args.length == 4 && (iv = INTEGER_IVS["#{cmd}#{pending_response_str}"])
@@ -466,10 +475,10 @@ module JVC
               when "F"; "None"
             end)
           else
-            raise "unrecognized IF response #{@pending_response}"
+            raise "unrecognized IF response #{@pending_response} (#{args.inspect})"
           end
         else
-          raise "unrecognized response #{cmd}"
+          raise "unrecognized response #{cmd} (#{args.inspect})"
         end
         @pending_response = false
       else

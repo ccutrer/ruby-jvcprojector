@@ -240,7 +240,7 @@ module JVC
                 projector.update
               end
             rescue => e
-              puts "failed updating: #{e}"
+              puts "failed updating: #{e.class.name}: #{e}"
             end
             sleep 1
           end
